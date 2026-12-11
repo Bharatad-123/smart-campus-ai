@@ -1,0 +1,188 @@
+import { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import NoticeBoard from "./NoticeBoard";
+import Analytics from "./Analytics";
+import AdminStudents from "./AdminStudents";
+import FacultyManage from "./FacultyManage";
+import FacultyPanel from "./FacultyPanel";
+import StudentPanel from "./StudentPanel";
+import RiskCard from "./RiskCard";
+import Timetable from "./Timetable";
+import Fees from "./Fees";
+import ChatBox from "./ChatBox";
+import LoginScene from "./LoginScene";
+
+const TABS = {
+  admin: [
+    { id: "home", label: "Overview" },
+    { id: "students", label: "Students" },
+    { id: "faculty", label: "Faculty" },
+    { id: "timetable", label: "Timetable" },
+    { id: "fees", label: "Fees" },
+    { id: "assistant", label: "Assistant" },
+  ],
+  faculty: [
+    { id: "home", label: "Overview" },
+    { id: "classroom", label: "Attendance and marks" },
+    { id: "timetable", label: "Timetable" },
+    { id: "assistant", label: "Assistant" },
+  ],
+  student: [
+    { id: "home", label: "Overview" },
+    { id: "records", label: "My records" },
+    { id: "timetable", label: "Timetable" },
+    { id: "fees", label: "My fees" },
+    { id: "assistant", label: "Assistant" },
+  ],
+};
+
+const HELLO = {
+  admin: "Manage students, staff, fees and the timetable from one place.",
+  faculty: "Record attendance and marks, and see how your classes are doing.",
+  student: "Check your attendance, marks, fees and timetable.",
+};
+
+const ABOUT = {
+  students: "Add students and see the full list.",
+  faculty: "Add faculty accounts and see who teaches.",
+  classroom: "Save attendance and enter marks.",
+  records: "Your attendance, marks and risk level.",
+  timetable: "The weekly class schedule.",
+  fees: "Fee records and payment status.",
+  assistant: "Ask a question about your data.",
+};
+
+function Tile({ title, text, onClick }) {
+  const ref = useRef(null);
+
+  const move = (e) => {
+    const r = ref.current.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    ref.current.style.transform =
+      "perspective(600px) rotateX(" + -y * 16 + "deg) rotateY(" + x * 16 + "deg) translateZ(8px)";
+  };
+  const leave = () => {
+    ref.current.style.transform = "";
+  };
+
+  return (
+    <button
+      ref={ref}
+      onClick={onClick}
+      onMouseMove={move}
+      onMouseLeave={leave}
+      className="campus-tile"
+    >
+      <span className="campus-tile-title">{title}</span>
+      <span className="campus-tile-text">{text}</span>
+      <span className="campus-tile-go">Open</span>
+    </button>
+  );
+}
+
+export default function RoleDashboard({ role }) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState("home");
+
+  const tabs = TABS[role] || TABS.student;
+  const name = user?.name || "";
+
+  const today = new Date().toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+
+  return (
+    <div className="campus-shell min-h-screen">
+      <div className="campus-fixed">
+        <LoginScene />
+      </div>
+
+      <div className="campus-content">
+        <header className="campus-top">
+          <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
+            <div className="flex items-center gap-3">
+              <span className="campus-logo">S</span>
+              <span className="campus-brand">SmartCampus AI</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="hidden text-sm sm:inline">{name}</span>
+              <span className="campus-role">{user?.role}</span>
+              <button
+                onClick={() => {
+                  logout();
+                  navigate("/");
+                }}
+                className="campus-logout"
+              >
+                Log out
+              </button>
+            </div>
+          </div>
+
+          <div className="mx-auto max-w-6xl px-5 pb-8 pt-4">
+            <p className="text-sm opacity-70">{today}</p>
+            <h1 className="campus-hello">Hello, {name}</h1>
+            <p className="mt-1 max-w-xl text-sm opacity-80">{HELLO[role]}</p>
+          </div>
+        </header>
+
+        <nav className="campus-tabs">
+          <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-5">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={"campus-tab " + (tab === t.id ? "campus-tab-on" : "")}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </nav>
+
+        <div className="mx-auto max-w-6xl px-3">
+          <main className="campus-main">
+            {tab === "home" && (
+              <>
+                <div className="campus-tiles">
+                  {tabs
+                    .filter((t) => t.id !== "home")
+                    .map((t) => (
+                      <Tile
+                        key={t.id}
+                        title={t.label}
+                        text={ABOUT[t.id]}
+                        onClick={() => setTab(t.id)}
+                      />
+                    ))}
+                </div>
+                <NoticeBoard role={role} />
+                <Analytics role={role} />
+              </>
+            )}
+
+            {tab === "students" && role === "admin" && <AdminStudents />}
+            {tab === "faculty" && role === "admin" && <FacultyManage />}
+            {tab === "classroom" && role === "faculty" && <FacultyPanel />}
+
+            {tab === "records" && role === "student" && (
+              <>
+                <RiskCard />
+                <StudentPanel />
+              </>
+            )}
+
+            {tab === "timetable" && <Timetable role={role} />}
+            {tab === "fees" && <Fees role={role} />}
+            {tab === "assistant" && <ChatBox />}
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}
